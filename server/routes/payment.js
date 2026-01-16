@@ -60,7 +60,15 @@ router.post("/:sessionId/cancel", requireApiAuth, async (req, res) => {
       return res.status(400).json({ error: `Cannot cancel ${payment.status} payment` });
     }
 
-    // 3. Mark payment as cancelled
+    // 3. Cancel the KOMOJU session
+    try {
+      await komojuRequest(`/sessions/${sessionId}/cancel`, 'POST');
+    } catch (komojuError) {
+      // If KOMOJU session already cancelled or doesn't exist, continue
+      console.warn('KOMOJU cancel warning:', komojuError.message);
+    }
+
+    // 4. Mark payment as cancelled in database
     payment.status = 'cancelled';
     await payment.save();
 
@@ -98,7 +106,15 @@ router.post("/:sessionId/retry", requireApiAuth, async (req, res) => {
       return res.status(400).json({ error: 'Cannot retry cancelled payment. Please create a new payment.' });
     }
 
-    // 3. Create new KOMOJU session with original details
+    // 3. Cancel the old KOMOJU session
+    try {
+      await komojuRequest(`/sessions/${sessionId}/cancel`, 'POST');
+    } catch (komojuError) {
+      // If KOMOJU session already cancelled/expired, continue
+      console.warn('KOMOJU cancel warning on retry:', komojuError.message);
+    }
+
+    // 4. Create new KOMOJU session with original details
     const newSessionData = {
       amount: originalPayment.amount,
       currency: originalPayment.currency,
@@ -108,10 +124,10 @@ router.post("/:sessionId/retry", requireApiAuth, async (req, res) => {
 
     const newSession = await komojuRequest('/sessions', 'POST', newSessionData);
 
-    // 4. Delete the old payment (cleanup)
+    // 5. Delete the old payment (cleanup)
     await Payment.findByIdAndDelete(originalPayment._id);
 
-    // 5. Create new payment record
+    // 6. Create new payment record
     const payment = new Payment({
       userId: req.session.userId,
       customerId: originalPayment.customerId,
@@ -125,7 +141,7 @@ router.post("/:sessionId/retry", requireApiAuth, async (req, res) => {
 
     await payment.save();
 
-    // 6. Return session URL for redirect
+    // 7. Return session URL for redirect
     res.json({
       success: true,
       sessionUrl: newSession.session_url,
