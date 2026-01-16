@@ -1,0 +1,118 @@
+import React, { useEffect, useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { paymentAPI } from '../services/api';
+
+const PaymentDetail = () => {
+  const { id } = useParams();
+  const [payment, setPayment] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetchPayment();
+  }, [id]);
+
+  const fetchPayment = async () => {
+    try {
+      const response = await paymentAPI.getPaymentDetail(id);
+      setPayment(response.data.payment);
+    } catch (err) {
+      setError('Error loading payment details');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="loading">Loading payment details...</div>;
+  }
+
+  if (error || !payment) {
+    return (
+      <div className="error-message">
+        {error || 'Payment not found'}
+        <br />
+        <Link to="/dashboard" className="btn btn-primary">Back to Dashboard</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="detail-container">
+      <h1>Payment Details</h1>
+
+      <div className="payment-detail-card">
+        <div className="detail-section">
+          <h3>Transaction Information</h3>
+          <div className="detail-row">
+            <span className="label">Amount:</span>
+            <span className="value">{payment.amount.toLocaleString()} {payment.currency}</span>
+          </div>
+          <div className="detail-row">
+            <span className="label">Status:</span>
+            <span className="value">
+              <span className={`status-badge status-${payment.status}`}>
+                {payment.status}
+              </span>
+            </span>
+          </div>
+          <div className="detail-row">
+            <span className="label">Created:</span>
+            <span className="value">{new Date(payment.createdAt).toLocaleString()}</span>
+          </div>
+          <div className="detail-row">
+            <span className="label">Last Updated:</span>
+            <span className="value">{new Date(payment.updatedAt).toLocaleString()}</span>
+          </div>
+          {payment.description && (
+            <div className="detail-row">
+              <span className="label">Description:</span>
+              <span className="value">{payment.description}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="detail-section">
+          <h3>KOMOJU Information</h3>
+          <div className="detail-row">
+            <span className="label">Session ID:</span>
+            <span className="value code">{payment.komojuSessionId}</span>
+          </div>
+          {payment.komojuPaymentId && (
+            <div className="detail-row">
+              <span className="label">Payment ID:</span>
+              <span className="value code">{payment.komojuPaymentId}</span>
+            </div>
+          )}
+        </div>
+
+        {payment.customerId && (
+          <div className="detail-section">
+            <h3>Customer Information</h3>
+            <div className="detail-row">
+              <span className="label">Name:</span>
+              <span className="value">{payment.customerId.name}</span>
+            </div>
+            <div className="detail-row">
+              <span className="label">Email:</span>
+              <span className="value">{payment.customerId.email}</span>
+            </div>
+            {payment.customerId.phone && (
+              <div className="detail-row">
+                <span className="label">Phone:</span>
+                <span className="value">{payment.customerId.phone}</span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="actions">
+        <Link to="/dashboard" className="btn btn-primary">Back to Dashboard</Link>
+      </div>
+    </div>
+  );
+};
+
+export default PaymentDetail;
