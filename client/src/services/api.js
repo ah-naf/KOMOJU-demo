@@ -27,7 +27,8 @@ export const dashboardAPI = {
 export const paymentAPI = {
   createPayment: (data) => api.post('/payment/create', data),
   getPaymentStatus: (sessionId) => api.get(`/payment/status/${sessionId}`),
-  getPaymentDetail: (id) => api.get(`/payment/${id}`)
+  getPaymentDetail: (id) => api.get(`/payment/${id}`),
+  retryPayment: (sessionId) => api.post(`/payment/${sessionId}/retry`)
 };
 
 export default api;

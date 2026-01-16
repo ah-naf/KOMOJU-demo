@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { dashboardAPI } from '../services/api';
+import { dashboardAPI, paymentAPI } from '../services/api';
 
 const Dashboard = () => {
   const [data, setData] = useState({ user: null, customer: null, payments: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retryingPaymentId, setRetryingPaymentId] = useState(null);
 
   useEffect(() => {
     fetchDashboard();
@@ -20,6 +21,27 @@ const Dashboard = () => {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRetry = async (payment) => {
+    if (!window.confirm('This will create a new payment session. The current pending payment will be marked as cancelled. Continue?')) {
+      return;
+    }
+
+    setRetryingPaymentId(payment._id);
+    setError('');
+
+    try {
+      const response = await paymentAPI.retryPayment(payment.komojuSessionId);
+
+      if (response.data.sessionUrl) {
+        // Redirect to KOMOJU payment page
+        window.location.href = response.data.sessionUrl;
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Error retrying payment');
+      setRetryingPaymentId(null);
     }
   };
 
@@ -88,6 +110,16 @@ const Dashboard = () => {
                   </td>
                   <td>
                     <Link to={`/payment/${payment._id}`} className="btn btn-small">View</Link>
+                    {(payment.status === 'pending' || payment.status === 'failed' || payment.status === 'cancelled') && (
+                      <button
+                        onClick={() => handleRetry(payment)}
+                        className="btn btn-small btn-secondary"
+                        disabled={retryingPaymentId === payment._id}
+                        style={{ marginLeft: '8px' }}
+                      >
+                        {retryingPaymentId === payment._id ? 'Retrying...' : 'Retry'}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

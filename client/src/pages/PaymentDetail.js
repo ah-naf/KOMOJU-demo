@@ -7,6 +7,7 @@ const PaymentDetail = () => {
   const [payment, setPayment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     fetchPayment();
@@ -21,6 +22,27 @@ const PaymentDetail = () => {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRetry = async () => {
+    if (!window.confirm('This will create a new payment session. The current pending payment will be marked as cancelled. Continue?')) {
+      return;
+    }
+
+    setRetrying(true);
+    setError('');
+
+    try {
+      const response = await paymentAPI.retryPayment(payment.komojuSessionId);
+
+      if (response.data.sessionUrl) {
+        // Redirect to KOMOJU payment page
+        window.location.href = response.data.sessionUrl;
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Error retrying payment');
+      setRetrying(false);
     }
   };
 
@@ -110,6 +132,15 @@ const PaymentDetail = () => {
 
       <div className="actions">
         <Link to="/dashboard" className="btn btn-primary">Back to Dashboard</Link>
+        {(payment.status === 'pending' || payment.status === 'failed' || payment.status === 'cancelled') && (
+          <button
+            onClick={handleRetry}
+            className="btn btn-secondary"
+            disabled={retrying}
+          >
+            {retrying ? 'Processing...' : 'Retry Payment'}
+          </button>
+        )}
       </div>
     </div>
   );
