@@ -313,6 +313,11 @@ main {
   color: #721c24;
 }
 
+.status-refunded {
+  background-color: #d1ecf1;
+  color: #0c5460;
+}
+
 /* Payment Detail */
 .detail-section {
   margin-bottom: 2rem;

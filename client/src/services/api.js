@@ -29,7 +29,8 @@ export const paymentAPI = {
   getPaymentStatus: (sessionId) => api.get(`/payment/status/${sessionId}`),
   getPaymentDetail: (id) => api.get(`/payment/${id}`),
   retryPayment: (sessionId) => api.post(`/payment/${sessionId}/retry`),
-  cancelPayment: (sessionId) => api.post(`/payment/${sessionId}/cancel`)
+  cancelPayment: (sessionId) => api.post(`/payment/${sessionId}/cancel`),
+  refundPayment: (sessionId, amount) => api.post(`/payment/${sessionId}/refund`, amount ? { amount } : {})
 };
 
 export default api;

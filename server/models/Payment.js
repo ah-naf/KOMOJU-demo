@@ -26,7 +26,7 @@ const paymentSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'completed', 'cancelled', 'failed'],
+    enum: ['pending', 'completed', 'cancelled', 'failed', 'refunded'],
     default: 'pending'
   },
   komojuPaymentId: {

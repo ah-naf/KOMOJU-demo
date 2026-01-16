@@ -64,6 +64,25 @@ const Dashboard = () => {
     }
   };
 
+  const handleRefund = async (payment) => {
+    if (!window.confirm('Are you sure you want to refund this payment? This action cannot be undone.')) {
+      return;
+    }
+
+    setRetryingPaymentId(payment._id);
+    setError('');
+
+    try {
+      await paymentAPI.refundPayment(payment.komojuSessionId);
+      // Refresh dashboard
+      fetchDashboard();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Error refunding payment');
+    } finally {
+      setRetryingPaymentId(null);
+    }
+  };
+
   if (loading) {
     return <div className="loading">Loading dashboard...</div>;
   }
@@ -157,6 +176,16 @@ const Dashboard = () => {
                         style={{ marginLeft: '8px' }}
                       >
                         {retryingPaymentId === payment._id ? 'Retrying...' : 'Retry'}
+                      </button>
+                    )}
+                    {payment.status === 'completed' && (
+                      <button
+                        onClick={() => handleRefund(payment)}
+                        className="btn btn-small btn-secondary"
+                        disabled={retryingPaymentId === payment._id}
+                        style={{ marginLeft: '8px' }}
+                      >
+                        {retryingPaymentId === payment._id ? 'Refunding...' : 'Refund'}
                       </button>
                     )}
                   </td>

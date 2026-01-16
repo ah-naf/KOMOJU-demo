@@ -82,6 +82,70 @@ router.post("/:sessionId/cancel", requireApiAuth, async (req, res) => {
   }
 });
 
+// POST refund payment
+router.post("/:sessionId/refund", requireApiAuth, async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    const { amount } = req.body; // Optional: partial refund amount
+
+    // 1. Fetch payment from database and verify ownership
+    const payment = await Payment.findOne({
+      komojuSessionId: sessionId,
+      userId: req.session.userId
+    });
+
+    if (!payment) {
+      return res.status(404).json({ error: 'Payment not found' });
+    }
+
+    // 2. Validate payment has a KOMOJU payment ID (payment completed)
+    if (!payment.komojuPaymentId) {
+      return res.status(400).json({ error: 'Payment not completed or payment ID not found' });
+    }
+
+    // 3. Validate payment status - can only refund completed payments
+    if (payment.status !== 'completed') {
+      return res.status(400).json({ error: `Cannot refund ${payment.status} payment. Only completed payments can be refunded.` });
+    }
+
+    // 4. Prepare refund data
+    const refundData = {};
+    if (amount && amount > 0) {
+      // Partial refund
+      if (amount > payment.amount) {
+        return res.status(400).json({ error: 'Refund amount cannot exceed payment amount' });
+      }
+      refundData.amount = parseInt(amount);
+    }
+    // If no amount specified, it's a full refund (KOMOJU default)
+
+    // 5. Call KOMOJU refund API
+    const refund = await komojuRequest(
+      `/payments/${payment.komojuPaymentId}/refund`,
+      'POST',
+      Object.keys(refundData).length > 0 ? refundData : null
+    );
+
+    // 6. Update payment status in database
+    payment.status = 'refunded';
+    if (!payment.komojuPaymentDetails.refunds) {
+      payment.komojuPaymentDetails.refunds = [];
+    }
+    payment.komojuPaymentDetails.refunds.push(refund);
+    payment.komojuPaymentDetails.refundedAmount = (payment.komojuPaymentDetails.refundedAmount || 0) + (refund.amount || payment.amount);
+    await payment.save();
+
+    res.json({
+      success: true,
+      message: 'Payment refunded successfully',
+      refund
+    });
+  } catch (error) {
+    console.error('Payment refund error:', error);
+    res.status(500).json({ error: 'Error processing refund: ' + error.message });
+  }
+});
+
 // POST retry payment session
 router.post("/:sessionId/retry", requireApiAuth, async (req, res) => {
   try {

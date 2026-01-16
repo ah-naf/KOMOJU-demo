@@ -9,6 +9,7 @@ const PaymentDetail = () => {
   const [error, setError] = useState('');
   const [retrying, setRetrying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [refunding, setRefunding] = useState(false);
 
   useEffect(() => {
     fetchPayment();
@@ -63,6 +64,25 @@ const PaymentDetail = () => {
     } catch (err) {
       setError(err.response?.data?.error || 'Error retrying payment');
       setRetrying(false);
+    }
+  };
+
+  const handleRefund = async () => {
+    if (!window.confirm('Are you sure you want to refund this payment? This action cannot be undone.')) {
+      return;
+    }
+
+    setRefunding(true);
+    setError('');
+
+    try {
+      await paymentAPI.refundPayment(payment.komojuSessionId);
+      // Refresh payment details
+      fetchPayment();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Error refunding payment');
+    } finally {
+      setRefunding(false);
     }
   };
 
@@ -157,14 +177,14 @@ const PaymentDetail = () => {
             <button
               onClick={handleCancel}
               className="btn btn-secondary"
-              disabled={cancelling || retrying}
+              disabled={cancelling || retrying || refunding}
             >
               {cancelling ? 'Cancelling...' : 'Cancel Payment'}
             </button>
             <button
               onClick={handleRetry}
               className="btn btn-secondary"
-              disabled={cancelling || retrying}
+              disabled={cancelling || retrying || refunding}
             >
               {retrying ? 'Processing...' : 'Retry Payment'}
             </button>
@@ -174,9 +194,18 @@ const PaymentDetail = () => {
           <button
             onClick={handleRetry}
             className="btn btn-secondary"
-            disabled={retrying}
+            disabled={retrying || refunding}
           >
             {retrying ? 'Processing...' : 'Retry Payment'}
+          </button>
+        )}
+        {payment.status === 'completed' && (
+          <button
+            onClick={handleRefund}
+            className="btn btn-secondary"
+            disabled={refunding}
+          >
+            {refunding ? 'Refunding...' : 'Refund Payment'}
           </button>
         )}
       </div>
