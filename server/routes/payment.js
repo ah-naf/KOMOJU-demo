@@ -40,6 +40,40 @@ async function komojuRequest(endpoint, method = 'GET', body = null) {
   return data;
 }
 
+// POST cancel payment
+router.post("/:sessionId/cancel", requireApiAuth, async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+
+    // 1. Fetch payment from database and verify ownership
+    const payment = await Payment.findOne({
+      komojuSessionId: sessionId,
+      userId: req.session.userId
+    });
+
+    if (!payment) {
+      return res.status(404).json({ error: 'Payment not found' });
+    }
+
+    // 2. Validate payment status - can only cancel pending payments
+    if (payment.status !== 'pending') {
+      return res.status(400).json({ error: `Cannot cancel ${payment.status} payment` });
+    }
+
+    // 3. Mark payment as cancelled
+    payment.status = 'cancelled';
+    await payment.save();
+
+    res.json({
+      success: true,
+      message: 'Payment cancelled successfully'
+    });
+  } catch (error) {
+    console.error('Payment cancel error:', error);
+    res.status(500).json({ error: 'Error cancelling payment: ' + error.message });
+  }
+});
+
 // POST retry payment session
 router.post("/:sessionId/retry", requireApiAuth, async (req, res) => {
   try {
@@ -55,9 +89,13 @@ router.post("/:sessionId/retry", requireApiAuth, async (req, res) => {
       return res.status(404).json({ error: 'Payment not found' });
     }
 
-    // 2. Validate payment status
+    // 2. Validate payment status - can only retry pending/failed
     if (originalPayment.status === 'completed') {
       return res.status(400).json({ error: 'Payment already completed' });
+    }
+
+    if (originalPayment.status === 'cancelled') {
+      return res.status(400).json({ error: 'Cannot retry cancelled payment. Please create a new payment.' });
     }
 
     // 3. Create new KOMOJU session with original details
@@ -70,9 +108,8 @@ router.post("/:sessionId/retry", requireApiAuth, async (req, res) => {
 
     const newSession = await komojuRequest('/sessions', 'POST', newSessionData);
 
-    // 4. Mark original payment as cancelled
-    originalPayment.status = 'cancelled';
-    await originalPayment.save();
+    // 4. Delete the old payment (cleanup)
+    await Payment.findByIdAndDelete(originalPayment._id);
 
     // 5. Create new payment record
     const payment = new Payment({

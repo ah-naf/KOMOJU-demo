@@ -24,8 +24,27 @@ const Dashboard = () => {
     }
   };
 
+  const handleCancel = async (payment) => {
+    if (!window.confirm('Are you sure you want to cancel this payment?')) {
+      return;
+    }
+
+    setRetryingPaymentId(payment._id);
+    setError('');
+
+    try {
+      await paymentAPI.cancelPayment(payment.komojuSessionId);
+      // Refresh dashboard
+      fetchDashboard();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Error cancelling payment');
+    } finally {
+      setRetryingPaymentId(null);
+    }
+  };
+
   const handleRetry = async (payment) => {
-    if (!window.confirm('This will create a new payment session. The current pending payment will be marked as cancelled. Continue?')) {
+    if (!window.confirm('This will create a new payment session and remove the current one. Continue?')) {
       return;
     }
 
@@ -110,7 +129,27 @@ const Dashboard = () => {
                   </td>
                   <td>
                     <Link to={`/payment/${payment._id}`} className="btn btn-small">View</Link>
-                    {(payment.status === 'pending' || payment.status === 'failed' || payment.status === 'cancelled') && (
+                    {payment.status === 'pending' && (
+                      <>
+                        <button
+                          onClick={() => handleCancel(payment)}
+                          className="btn btn-small btn-secondary"
+                          disabled={retryingPaymentId === payment._id}
+                          style={{ marginLeft: '8px' }}
+                        >
+                          {retryingPaymentId === payment._id ? 'Cancelling...' : 'Cancel'}
+                        </button>
+                        <button
+                          onClick={() => handleRetry(payment)}
+                          className="btn btn-small btn-secondary"
+                          disabled={retryingPaymentId === payment._id}
+                          style={{ marginLeft: '8px' }}
+                        >
+                          {retryingPaymentId === payment._id ? 'Retrying...' : 'Retry'}
+                        </button>
+                      </>
+                    )}
+                    {payment.status === 'failed' && (
                       <button
                         onClick={() => handleRetry(payment)}
                         className="btn btn-small btn-secondary"

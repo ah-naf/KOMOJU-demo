@@ -18,6 +18,8 @@ router.get('/', requireApiAuth, async (req, res) => {
   try {
     const user = await User.findById(req.session.userId).select('-password');
     const customer = await Customer.findOne({ userId: req.session.userId });
+
+    // Get all payments including cancelled
     const payments = await Payment.find({ userId: req.session.userId })
       .sort({ createdAt: -1 })
       .limit(20);

@@ -8,6 +8,7 @@ const PaymentDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retrying, setRetrying] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     fetchPayment();
@@ -25,8 +26,27 @@ const PaymentDetail = () => {
     }
   };
 
+  const handleCancel = async () => {
+    if (!window.confirm('Are you sure you want to cancel this payment?')) {
+      return;
+    }
+
+    setCancelling(true);
+    setError('');
+
+    try {
+      await paymentAPI.cancelPayment(payment.komojuSessionId);
+      // Refresh payment details
+      fetchPayment();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Error cancelling payment');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const handleRetry = async () => {
-    if (!window.confirm('This will create a new payment session. The current pending payment will be marked as cancelled. Continue?')) {
+    if (!window.confirm('This will create a new payment session and remove the current one. Continue?')) {
       return;
     }
 
@@ -132,7 +152,25 @@ const PaymentDetail = () => {
 
       <div className="actions">
         <Link to="/dashboard" className="btn btn-primary">Back to Dashboard</Link>
-        {(payment.status === 'pending' || payment.status === 'failed' || payment.status === 'cancelled') && (
+        {payment.status === 'pending' && (
+          <>
+            <button
+              onClick={handleCancel}
+              className="btn btn-secondary"
+              disabled={cancelling || retrying}
+            >
+              {cancelling ? 'Cancelling...' : 'Cancel Payment'}
+            </button>
+            <button
+              onClick={handleRetry}
+              className="btn btn-secondary"
+              disabled={cancelling || retrying}
+            >
+              {retrying ? 'Processing...' : 'Retry Payment'}
+            </button>
+          </>
+        )}
+        {payment.status === 'failed' && (
           <button
             onClick={handleRetry}
             className="btn btn-secondary"
