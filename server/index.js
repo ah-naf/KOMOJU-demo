@@ -24,7 +24,7 @@ mongoose.connect(process.env.MONGODB_URI)
 // CORS configuration for development
 if (process.env.NODE_ENV !== 'production') {
   app.use(cors({
-    origin: 'http://localhost:3001',
+    origin: 'http://localhost:3000',
     credentials: true
   }));
 }
@@ -73,7 +73,7 @@ if (process.env.NODE_ENV === 'production') {
         dashboard: '/api/dashboard/*',
         payment: '/api/payment/*'
       },
-      reactDevServer: 'http://localhost:3001'
+      reactDevServer: 'http://localhost:3000'
     });
   });
 }
@@ -90,11 +90,11 @@ app.use((err, req, res, next) => {
 });
 
 // Start server
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
   console.log(`✓ API Server running on http://localhost:${PORT}`);
   if (process.env.NODE_ENV !== 'production') {
-    console.log(`✓ React dev server should run on http://localhost:3001`);
+    console.log(`✓ React dev server should run on http://localhost:3000`);
     console.log(`✓ Run 'npm run dev' to start both servers`);
   }
 });

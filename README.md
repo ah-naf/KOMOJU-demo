@@ -72,7 +72,7 @@ KOMOJU_PUBLISHABLE_KEY=pk_test_your_publishable_key
 SESSION_SECRET=your_random_secret
 
 # Server
-PORT=3000
+PORT=4000
 BASE_URL=http://localhost:3000
 ```
 
@@ -82,10 +82,10 @@ npm run dev
 ```
 
 This starts:
-- ✅ Backend API: http://localhost:3000
-- ✅ React App: http://localhost:3001
+- ✅ Backend API: http://localhost:4000
+- ✅ React App: http://localhost:3000
 
-Open http://localhost:3001 in your browser.
+Open http://localhost:3000 in your browser.
 
 ## 📝 Usage
 
