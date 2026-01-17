@@ -33,4 +33,15 @@ export const paymentAPI = {
   refundPayment: (sessionId, amount) => api.post(`/payment/${sessionId}/refund`, amount ? { amount } : {})
 };
 
+// Subscription API
+export const subscriptionAPI = {
+  getPlans: () => api.get('/subscription/plans/list'),
+  getAll: () => api.get('/subscription'),
+  getById: (id) => api.get(`/subscription/${id}`),
+  create: (data) => api.post('/subscription/create', data),
+  cancel: (id) => api.post(`/subscription/${id}/cancel`),
+  reactivate: (id) => api.post(`/subscription/${id}/reactivate`),
+  updatePlan: (id, data) => api.post(`/subscription/${id}/update-plan`, data)
+};
+
 export default api;

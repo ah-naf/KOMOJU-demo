@@ -10,6 +10,7 @@ const path = require('path');
 const apiAuthRoutes = require('./routes/auth');
 const apiDashboardRoutes = require('./routes/dashboard');
 const apiPaymentRoutes = require('./routes/payment');
+const apiSubscriptionRoutes = require('./routes/subscription');
 
 const app = express();
 
@@ -54,6 +55,7 @@ app.use(session({
 app.use('/api/auth', apiAuthRoutes);
 app.use('/api/dashboard', apiDashboardRoutes);
 app.use('/api/payment', apiPaymentRoutes);
+app.use('/api/subscription', apiSubscriptionRoutes);
 
 // Serve React static files in production
 if (process.env.NODE_ENV === 'production') {
@@ -71,7 +73,8 @@ if (process.env.NODE_ENV === 'production') {
       endpoints: {
         auth: '/api/auth/*',
         dashboard: '/api/dashboard/*',
-        payment: '/api/payment/*'
+        payment: '/api/payment/*',
+        subscription: '/api/subscription/*'
       },
       reactDevServer: 'http://localhost:3000'
     });

@@ -24,6 +24,7 @@ const Navbar = () => {
             <>
               <Link to="/dashboard">Dashboard</Link>
               <Link to="/payment/new">New Payment</Link>
+              <Link to="/subscriptions/plans">Subscriptions</Link>
               <span className="username">Welcome, {user?.username}</span>
               <button onClick={handleLogout} className="btn btn-small">Logout</button>
             </>

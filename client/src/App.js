@@ -10,6 +10,8 @@ import Customer from './pages/Customer';
 import NewPayment from './pages/NewPayment';
 import PaymentReturn from './pages/PaymentReturn';
 import PaymentDetail from './pages/PaymentDetail';
+import SubscriptionPlans from './pages/SubscriptionPlans';
+import ManageSubscriptions from './pages/ManageSubscriptions';
 import './App.css';
 
 function App() {
@@ -59,6 +61,22 @@ function App() {
                 element={
                   <PrivateRoute>
                     <PaymentDetail />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="/subscriptions/plans"
+                element={
+                  <PrivateRoute>
+                    <SubscriptionPlans />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="/subscriptions/manage"
+                element={
+                  <PrivateRoute>
+                    <ManageSubscriptions />
                   </PrivateRoute>
                 }
               />
