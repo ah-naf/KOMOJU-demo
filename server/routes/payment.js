@@ -3,6 +3,7 @@ const router = express.Router();
 const fetch = require('node-fetch');
 const Payment = require('../models/Payment');
 const Customer = require('../models/Customer');
+const Subscription = require('../models/Subscription');
 
 // KOMOJU API configuration
 const KOMOJU_API_BASE = 'https://komoju.com/api/v1';
@@ -331,6 +332,8 @@ router.post('/webhook', async (req, res) => {
     // console.log(event);
 
     // In production, verify webhook signature here
+
+    // Handle payment events
     if (event.type === 'payment.captured' || event.type === 'payment.authorized') {
       const sessionId = event.data.session;
 
@@ -342,6 +345,76 @@ router.post('/webhook', async (req, res) => {
           payment.komojuPaymentId = event.data.id;
           payment.komojuPaymentDetails = event.data;
           await payment.save();
+        }
+      }
+    }
+
+    // Handle subscription events
+    if (event.type === 'subscription.created') {
+      const subscriptionId = event.data.id;
+
+      if (subscriptionId) {
+        const subscription = await Subscription.findOne({ komojuSubscriptionId: subscriptionId });
+
+        if (subscription) {
+          subscription.status = 'active';
+          subscription.komojuSubscriptionDetails = event.data;
+          await subscription.save();
+        }
+      }
+    }
+
+    if (event.type === 'subscription.cancelled' || event.type === 'subscription.suspended') {
+      const subscriptionId = event.data.id;
+
+      if (subscriptionId) {
+        const subscription = await Subscription.findOne({ komojuSubscriptionId: subscriptionId });
+
+        if (subscription) {
+          subscription.status = event.type === 'subscription.cancelled' ? 'cancelled' : 'suspended';
+          subscription.cancelledAt = new Date();
+          subscription.komojuSubscriptionDetails = event.data;
+          await subscription.save();
+        }
+      }
+    }
+
+    if (event.type === 'subscription.payment.success') {
+      const subscriptionId = event.data.subscription_id;
+
+      if (subscriptionId) {
+        const subscription = await Subscription.findOne({ komojuSubscriptionId: subscriptionId });
+
+        if (subscription) {
+          // Update next billing date based on KOMOJU's response
+          if (event.data.next_capture_at) {
+            subscription.nextBillingDate = new Date(event.data.next_capture_at);
+          } else {
+            // Calculate next billing date
+            const nextBillingDate = new Date();
+            if (subscription.interval === 'monthly') {
+              nextBillingDate.setMonth(nextBillingDate.getMonth() + 1);
+            } else {
+              nextBillingDate.setFullYear(nextBillingDate.getFullYear() + 1);
+            }
+            subscription.nextBillingDate = nextBillingDate;
+          }
+          subscription.komojuSubscriptionDetails = event.data;
+          await subscription.save();
+        }
+      }
+    }
+
+    if (event.type === 'subscription.payment.failed') {
+      const subscriptionId = event.data.subscription_id;
+
+      if (subscriptionId) {
+        const subscription = await Subscription.findOne({ komojuSubscriptionId: subscriptionId });
+
+        if (subscription) {
+          subscription.status = 'suspended';
+          subscription.komojuSubscriptionDetails = event.data;
+          await subscription.save();
         }
       }
     }
