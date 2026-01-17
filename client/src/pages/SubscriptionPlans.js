@@ -16,8 +16,10 @@ function SubscriptionPlans() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    checkExistingSubscription();
     fetchPlans();
     checkCustomerProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchPlans = async () => {
@@ -29,6 +31,22 @@ function SubscriptionPlans() {
       setError(err.response?.data?.error || 'Failed to load plans');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const checkExistingSubscription = async () => {
+    try {
+      const response = await subscriptionAPI.getAll();
+      const activeSubscription = response.data.subscriptions?.find(
+        sub => sub.status === 'active' || sub.status === 'pending'
+      );
+
+      if (activeSubscription) {
+        // Redirect to manage subscriptions if user already has an active subscription
+        navigate('/subscriptions/manage');
+      }
+    } catch (err) {
+      console.log('Error checking subscriptions:', err);
     }
   };
 
