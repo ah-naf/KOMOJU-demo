@@ -103,6 +103,10 @@ router.post('/create', async (req, res) => {
       return res.status(400).json({ error: 'Invalid plan name' });
     }
 
+    if (!['monthly', 'yearly'].includes(interval)) {
+      return res.status(400).json({ error: 'Invalid interval. Must be monthly or yearly' });
+    }
+
     const amount = plans[planName][interval];
 
     // Get customer info from our database
@@ -112,25 +116,61 @@ router.post('/create', async (req, res) => {
       return res.status(400).json({ error: 'Customer profile required. Please complete your profile first.' });
     }
 
-    // Step 1: Create KOMOJU customer using the payment token
-    let komojuCustomer;
-    try {
-      const customerData = {
-        email: customer.email,
-        payment_details: paymentToken, // The token ID from Token API
-        metadata: {
-          user_id: req.session.userId.toString(),
-          name: customer.name
-        }
-      };
+    // Check for duplicate active subscription
+    const existingSubscription = await Subscription.findOne({
+      userId: req.session.userId,
+      status: { $in: ['active', 'pending'] }
+    });
 
-      komojuCustomer = await komojuRequest('/customers', 'POST', customerData);
-    } catch (komojuError) {
-      console.error('KOMOJU customer creation failed:', komojuError);
-      return res.status(500).json({
-        error: 'Failed to create customer. Please check your payment details.',
-        details: komojuError.message
+    if (existingSubscription) {
+      return res.status(400).json({
+        error: 'You already have an active subscription. Please cancel it before creating a new one.'
       });
+    }
+
+    // Step 1: Get or create KOMOJU customer
+    let komojuCustomerId;
+
+    if (customer.komojuCustomerId) {
+      // Reuse existing KOMOJU customer - just update payment method
+      try {
+        const updateData = {
+          payment_details: paymentToken
+        };
+        await komojuRequest(`/customers/${customer.komojuCustomerId}`, 'PATCH', updateData);
+        komojuCustomerId = customer.komojuCustomerId;
+      } catch (komojuError) {
+        console.error('KOMOJU customer update failed:', komojuError);
+        return res.status(500).json({
+          error: 'Failed to update payment method. Please try again.',
+          details: komojuError.message
+        });
+      }
+    } else {
+      // Create new KOMOJU customer
+      try {
+        const customerData = {
+          email: customer.email,
+          payment_details: paymentToken, // The token ID from Token API
+          metadata: {
+            user_id: req.session.userId.toString(),
+            name: customer.name
+          }
+        };
+
+        const komojuCustomer = await komojuRequest('/customers', 'POST', customerData);
+        komojuCustomerId = komojuCustomer.id;
+
+        // Save KOMOJU customer ID to our database for future reuse
+        customer.komojuCustomerId = komojuCustomerId;
+        await customer.save();
+      } catch (komojuError) {
+        console.error('KOMOJU customer creation failed:', komojuError);
+        return res.status(500).json({
+          error: 'Failed to create customer. Please check your payment details.',
+          details: komojuError.message
+        });
+      }
     }
 
     // Step 2: Create KOMOJU subscription using the customer ID
@@ -140,7 +180,7 @@ router.post('/create', async (req, res) => {
     };
 
     const subscriptionData = {
-      customer: komojuCustomer.id, // Use the customer ID from step 1
+      customer: komojuCustomerId, // Use the customer ID (reused or newly created)
       amount: amount,
       currency: 'JPY',
       period: periodMap[interval],
@@ -231,9 +271,22 @@ router.post('/:id/cancel', async (req, res) => {
       return res.status(400).json({ error: 'Subscription is already cancelled' });
     }
 
-    // TODO: Here you would integrate with KOMOJU to cancel the subscription
-    // For now, we'll just update the status
+    if (!subscription.komojuSubscriptionId) {
+      return res.status(400).json({ error: 'No KOMOJU subscription ID found' });
+    }
 
+    // Cancel subscription in KOMOJU
+    try {
+      await komojuRequest(`/subscriptions/${subscription.komojuSubscriptionId}`, 'DELETE');
+    } catch (komojuError) {
+      console.error('KOMOJU cancellation failed:', komojuError);
+      return res.status(500).json({
+        error: 'Failed to cancel subscription with payment provider',
+        details: komojuError.message
+      });
+    }
+
+    // Update local database
     subscription.status = 'cancelled';
     subscription.cancelledAt = new Date();
     await subscription.save();

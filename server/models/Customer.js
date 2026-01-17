@@ -25,6 +25,11 @@ const customerSchema = new mongoose.Schema({
     type: String,
     trim: true
   },
+  komojuCustomerId: {
+    type: String,
+    unique: true,
+    sparse: true
+  },
   createdAt: {
     type: Date,
     default: Date.now
