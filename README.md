@@ -209,6 +209,100 @@ The Express server serves the built React app.
 
 ISC
 
+## 🔄 Sequence Diagrams
+
+### 💳 Payment Creation Flow
+```mermaid
+sequenceDiagram
+    participant User
+    participant Frontend
+    participant Backend
+    participant DB
+    participant KOMOJU
+
+    User->>Frontend: Enter amount & Pay
+    Frontend->>Backend: POST /api/payment/create
+    Backend->>DB: Get Customer
+    Backend->>KOMOJU: POST /sessions (amount, currency)
+    KOMOJU-->>Backend: session_url, session_id
+    Backend->>DB: Save Payment (status: pending)
+    Backend-->>Frontend: session_url
+    Frontend->>User: Redirect to KOMOJU
+    User->>KOMOJU: Complete Payment
+    KOMOJU->>Backend: Webhook: payment.captured
+    Backend->>DB: Update Payment (status: completed)
+```
+
+### ❌ Payment Cancellation Flow
+```mermaid
+sequenceDiagram
+    participant Frontend
+    participant Backend
+    participant DB
+    participant KOMOJU
+
+    Frontend->>Backend: POST /api/payment/:sessionId/cancel
+    Backend->>DB: Find Payment
+    Backend->>KOMOJU: POST /sessions/:sessionId/cancel
+    Backend->>DB: Update Status (cancelled)
+    Backend-->>Frontend: Success
+```
+
+### 🔄 Payment Retry Flow
+```mermaid
+sequenceDiagram
+    participant Frontend
+    participant Backend
+    participant DB
+    participant KOMOJU
+
+    Frontend->>Backend: POST /api/payment/:sessionId/retry
+    Backend->>DB: Find original Payment
+    Backend->>KOMOJU: POST /sessions/:sessionId/cancel (old)
+    Backend->>KOMOJU: POST /sessions (new)
+    KOMOJU-->>Backend: new session_url
+    Backend->>DB: Delete old Payment, Create new Payment
+    Backend-->>Frontend: new session_url
+```
+
+### 💰 Payment Refund Flow
+```mermaid
+sequenceDiagram
+    participant Frontend
+    participant Backend
+    participant DB
+    participant KOMOJU
+
+    Frontend->>Backend: POST /api/payment/:sessionId/refund
+    Backend->>DB: Find Payment (completed)
+    Backend->>KOMOJU: POST /payments/:id/refund
+    Backend->>DB: Update Status (refunded)
+    Backend-->>Frontend: Success
+```
+
+### 📅 Subscription Creation Flow
+```mermaid
+sequenceDiagram
+    participant User
+    participant Frontend
+    participant Backend
+    participant DB
+    participant KOMOJU
+
+    User->>Frontend: Select Plan & Provide Card
+    Frontend->>KOMOJU: KOMOJU Fields / Token API
+    KOMOJU-->>Frontend: paymentToken
+    Frontend->>Backend: POST /api/subscription/create (plan, token)
+    Backend->>DB: Get/Create KOMOJU Customer ID
+    Backend->>KOMOJU: PATCH/POST /customers (with token)
+    Backend->>KOMOJU: POST /subscriptions (with customer id)
+    KOMOJU-->>Backend: Subscription Details
+    Backend->>DB: Save Subscription
+    Backend-->>Frontend: Success
+    KOMOJU->>Backend: Webhook: subscription.created
+    Backend->>DB: Update Subscription (status: active)
+```
+
 ## 🔗 Resources
 
 - [KOMOJU Documentation](https://doc.komoju.com/)
